@@ -14,6 +14,7 @@ import numpy as np
 from dynaphos.utils import Map
 from dynaphos_lgn.atlas import hemifield_of
 from dynaphos_lgn.current_spread import RecruitmentKernel
+from dynaphos_lgn.fast import is_fast
 from dynaphos_lgn.lgn_utils import get_electrode_layout
 from dynaphos_lgn.magnification import (JacobianMagnification,
                                         LocalMagnification,
@@ -429,7 +430,9 @@ class LGNElectrodeArray:
     def render_mode(self) -> np.ndarray:
         """'scatter' where the center Jacobian should not be extrapolated
         across the footprint, 'ellipse' otherwise (always 'ellipse' in
-        the isotropic center)."""
+        the isotropic center, and in fast mode)."""
+        if is_fast(self.params, 'rendering'):
+            return np.full(self.n_electrodes, 'ellipse')
         mode = np.where(self.flags.unreliable_beyond_neighborhood,
                         'scatter', 'ellipse')
         mode = np.where(self.flags.central_isotropic, 'ellipse', mode)

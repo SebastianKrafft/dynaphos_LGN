@@ -28,6 +28,21 @@ display:
   dist_to_screen: 600         # mm
 
 # ----------------------------------------------------------------------
+# Fast mode: cheaper, less faithful versions of the costliest components
+# ----------------------------------------------------------------------
+# `enabled` switches all of them. A component's own entry overrides it:
+# null follows `enabled`, true or false decides for that component.
+fast:
+  enabled: False
+  # Every electrode an ellipse from the Jacobian at its center, also
+  # where that map should not be extrapolated across the footprint
+  # (normally drawn by per-voxel scatter).
+  rendering: null
+  # One phosphene per electrode, grown by its equivalent current, as
+  # aggregation.phosphene_merging: grown. No tissue-level merging.
+  merging: null
+
+# ----------------------------------------------------------------------
 # Atlas: Erwin, Baker, Busen & Malpeli (1999), one left macaque LGN
 # ----------------------------------------------------------------------
 atlas:

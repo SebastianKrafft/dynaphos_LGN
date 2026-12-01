@@ -44,6 +44,7 @@ amplitude, pulse width, frequency
 | `merging.py` | merged phosphenes: connected recruited volumes, each drawn from its own tissue |
 | `rendering.py` | the elliptical-Gaussian and per-voxel scatter renderers |
 | `simulator.py` | the forward pass for one nucleus |
+| `fast.py` | fast mode: which components run their cheaper version |
 | `bilateral.py` | both nuclei at once: one percept over the whole visual field |
 | `build.py` | from a config to a working simulator; the Jacobian cache command |
 | `report.py` | text reports checking the atlas and the Jacobian fit against the paper |
@@ -166,6 +167,39 @@ python examples/demo_bilateral_lgn.py
 compares the percept of one nucleus with that of both.
 `examples/demo_simulator_lgn.ipynb` is the long walkthrough and
 `examples/demo_simulator_lgn_simple.ipynb` the short one.
+
+## Fast mode
+
+For optimization loops and live demos, `fast:` swaps the two costliest
+components for cheaper, less faithful versions:
+
+```yaml
+fast:
+  enabled: True       # every component below
+  rendering: null     # null follows `enabled`; true/false overrides it
+  merging: null
+```
+
+* `rendering`: every electrode is an ellipse from the Jacobian at its
+  center, also where per-voxel scatter would draw it.
+* `merging`: one phosphene per electrode, as
+  `aggregation.phosphene_merging: grown`. Electrodes still sum their
+  fields.
+
+With 64 electrodes, a 256 x 256 frame and a 40 deg view on the real
+atlas:
+
+| | CUDA fwd | CUDA fwd+bwd | CPU fwd | CPU fwd+bwd |
+|---|---|---|---|---|
+| accurate | 1650 ms | 2740 ms | 220 ms | 6900 ms |
+| fast `rendering` | 280 ms | 410 ms | 110 ms | 190 ms |
+| fast `merging` | 1400 ms | 2410 ms | 170 ms | 9900 ms |
+| fast (both) | 24 ms | 64 ms | 25 ms | 39 ms |
+
+Where electrodes' summed fields recruit one connected volume, the
+accurate model draws one merged phosphene at its brightest member's
+brightness; fast merging adds their overlapping blobs instead, which is
+brighter.
 
 ## Design notes
 

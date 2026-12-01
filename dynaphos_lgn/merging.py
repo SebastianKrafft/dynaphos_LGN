@@ -24,23 +24,17 @@ import torch
 from scipy import ndimage
 
 from dynaphos.utils import to_tensor
-from dynaphos_lgn.aggregation import drive_radius, effective_mode
+from dynaphos_lgn.aggregation import (drive_radius, effective_mode,
+                                      phosphene_merging)
 from dynaphos_lgn.electrodes import LGNElectrodeArray, cloud_bandwidth_deg
 from dynaphos_lgn.rendering import gaussian_blur
-
-MERGING = ('merged', 'grown')
 
 
 def build_merging(array: LGNElectrodeArray, params: Mapping,
                   data_kwargs: dict) -> Optional['TissueMerging']:
     """`TissueMerging` when merged phosphenes are asked for and field
     superposition is what runs, else None."""
-    merging = params['aggregation']['phosphene_merging']
-    if merging not in MERGING:
-        raise ValueError(f"Unknown aggregation.phosphene_merging "
-                         f"{merging!r}; expected one of "
-                         f"{', '.join(MERGING)}.")
-    if (merging == 'grown'
+    if (phosphene_merging(params) == 'grown'
             or effective_mode(params) != 'field_superposition'):
         return None
     return TissueMerging(array, params, data_kwargs)

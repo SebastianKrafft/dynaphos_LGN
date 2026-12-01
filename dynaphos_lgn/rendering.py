@@ -60,12 +60,15 @@ class EllipseGaussianRenderer:
         cos = torch.cos(theta)[:, None, None]
         sin = torch.sin(theta)[:, None, None]
 
-        # Fixed at setup: only the sigmas move at runtime.
-        self.u = dx * cos + dy * sin          # along the major axis
-        self.v = -dx * sin + dy * cos         # along the minor axis
+        # Fixed at setup: only the sigmas move at runtime. Squared
+        # distances along the major and minor axes.
+        self.u2 = (dx * cos + dy * sin) ** 2
+        self.v2 = (-dx * sin + dy * cos) ** 2
         self.n_phosphenes = len(centers)
-        self.resolution = (self.u.shape[-2], self.u.shape[-1])
-        self._eps = torch.finfo(self.u.dtype).tiny
+        self.resolution = (self.u2.shape[-2], self.u2.shape[-1])
+        # Floor on sigma: small enough to be invisible, large enough
+        # that 1 / sigma^3 stays finite.
+        self._eps = torch.finfo(self.u2.dtype).eps
 
     def render(self, sigma_major: torch.Tensor,
                sigma_minor: torch.Tensor) -> torch.Tensor:
@@ -74,9 +77,11 @@ class EllipseGaussianRenderer:
         :param sigma_major: (..., n, 1, 1) major-axis sigma, degrees.
         :param sigma_minor: (..., n, 1, 1) minor-axis sigma, degrees.
         """
-        sa = torch.clamp(sigma_major, min=self._eps)
-        sb = torch.clamp(sigma_minor, min=self._eps)
-        return torch.exp(-0.5 * ((self.u / sa) ** 2 + (self.v / sb) ** 2))
+        # Per-electrode factors first, so the full maps see one
+        # multiply-add and the exp.
+        a = -0.5 / torch.clamp(sigma_major, min=self._eps) ** 2
+        b = -0.5 / torch.clamp(sigma_minor, min=self._eps) ** 2
+        return torch.exp(torch.addcmul(a * self.u2, b, self.v2))
 
 
 def _gaussian_kernel1d(sigma_px: torch.Tensor, radius: int,

@@ -20,7 +20,7 @@ in `dynaphos_lgn.merging`.
 """
 import logging
 from dataclasses import dataclass
-from typing import Optional
+from typing import Mapping, Optional
 
 import numpy as np
 import torch
@@ -28,8 +28,10 @@ from scipy.spatial import cKDTree
 
 from dynaphos.utils import to_tensor
 from dynaphos_lgn.electrodes import LGNElectrodeArray
+from dynaphos_lgn.fast import is_fast
 
 MODES = ('field_superposition', 'independent')
+MERGING = ('merged', 'grown')
 
 
 def effective_mode(params: dict) -> str:
@@ -42,6 +44,16 @@ def effective_mode(params: dict) -> str:
     if not params['aggregation']['simultaneous_pulses']:
         return 'independent'
     return mode
+
+
+def phosphene_merging(params: Mapping) -> str:
+    """`aggregation.phosphene_merging`, or 'grown' in fast mode."""
+    merging = params['aggregation']['phosphene_merging']
+    if merging not in MERGING:
+        raise ValueError(f"Unknown aggregation.phosphene_merging "
+                         f"{merging!r}; expected one of "
+                         f"{', '.join(MERGING)}.")
+    return 'grown' if is_fast(params, 'merging') else merging
 
 
 @dataclass
@@ -101,7 +113,7 @@ class FieldSuperposition:
         self.max_radius_mm = array.nominal_radius_mm
         self.warned_cap = False
         self.min_distance_mm = 0.5 * array.atlas.voxel_size_mm
-        self.merging = params['aggregation']['phosphene_merging']
+        self.merging = phosphene_merging(params)
         self.n_electrodes = array.n_electrodes
 
         # Neighbors: pairs whose gathered fields can overlap at all.

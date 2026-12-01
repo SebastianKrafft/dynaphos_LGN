@@ -22,6 +22,7 @@ from dynaphos_lgn.aggregation import (Independent, build_aggregation,
                                       effective_mode)
 from dynaphos_lgn.current_spread import RecruitmentKernel
 from dynaphos_lgn.electrodes import LGNElectrodeArray
+from dynaphos_lgn.fast import fast_components
 from dynaphos_lgn.merging import build_merging
 from dynaphos_lgn.receptive_fields import center_radius_by_class
 from dynaphos_lgn.rendering import (EllipseGaussianRenderer, ScatterRenderer,
@@ -363,6 +364,10 @@ class LGNPhospheneSimulator:
     def spatial_activation(self) -> torch.Tensor:
         """Per-electrode activation maps over the visual field, peak 1,
         in the original electrode order."""
+        if self.scatter_renderer is None and self.ellipse_renderer is not None:
+            # Every electrode an ellipse, already in order.
+            return self.ellipse_renderer.render(self.size.sigma_major,
+                                                self.size.sigma_minor)
         res_x, res_y = self.params['run']['resolution']
         lead = self.shape[:-3]
         out = torch.zeros((*lead, self.num_phosphenes, res_y, res_x),
@@ -545,5 +550,7 @@ class LGNPhospheneSimulator:
         return '\n'.join([
             self.array.describe(),
             f"  aggregation       : configured {self.aggregation_configured}"
-            f", effective {self.aggregation.describe()}"])
+            f", effective {self.aggregation.describe()}",
+            f"  fast mode         : "
+            f"{', '.join(fast_components(self.params)) or 'off'}"])
 
