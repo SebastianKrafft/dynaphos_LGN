@@ -29,6 +29,15 @@ from dynaphos_lgn.rendering import (EllipseGaussianRenderer, ScatterRenderer,
                                     visual_field_grid)
 
 
+def seed_and_set_determinism(run: dict):
+    """Seed every generator; make torch deterministic only when
+    `run.deterministic` asks. Both settings are process-wide."""
+    set_deterministic(run['seed'])
+    if not run['deterministic']:
+        torch.backends.cudnn.deterministic = False
+        torch.use_deterministic_algorithms(False)
+
+
 class LGNSize(State):
     """Phosphene sigmas in degrees, from current via the local
     magnification. The LGN counterpart of Dynaphos's `Sigma`."""
@@ -100,7 +109,7 @@ class LGNPhospheneSimulator:
         rng = np.random.default_rng() if rng is None else rng
         # Deterministic mode refuses cuBLAS matmuls on CUDA without this
         os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
-        set_deterministic(params['run']['seed'])
+        seed_and_set_determinism(params['run'])
         self.deg2pix_coeff = get_deg2pix_coeff(params['run'])
 
         self.kernel = electrode_array.kernel

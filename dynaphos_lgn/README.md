@@ -186,15 +186,23 @@ fast:
   `aggregation.phosphene_merging: grown`. Electrodes still sum their
   fields.
 
-With 64 electrodes, a 256 x 256 frame and a 40 deg view on the real
-atlas:
+With 64 electrodes at 60 uA, a 256 x 256 frame and a 40 deg view on
+the real atlas (RTX 4060 laptop GPU on mains power; `run.deterministic`
+off / on):
 
 | | CUDA fwd | CUDA fwd+bwd | CPU fwd | CPU fwd+bwd |
 |---|---|---|---|---|
-| accurate | 1650 ms | 2740 ms | 220 ms | 6900 ms |
-| fast `rendering` | 280 ms | 410 ms | 110 ms | 190 ms |
-| fast `merging` | 1400 ms | 2410 ms | 170 ms | 9900 ms |
-| fast (both) | 24 ms | 64 ms | 25 ms | 39 ms |
+| accurate | 51 / 56 ms | 86 / 95 ms | 140 / 148 ms | 4300 / 4210 ms |
+| fast `rendering` | 27 / 40 ms | 41 / 50 ms | 55 / 54 ms | 104 / 99 ms |
+| fast `merging` | 20 / 23 ms | 50 / 61 ms | 99 / 113 ms | 4010 / 4120 ms |
+| fast (both) | 3.0 / 4.9 ms | 9.4 / 9.9 ms | 16 / 17 ms | 27 / 27 ms |
+
+`run.deterministic` (off by default here) turns on torch's
+deterministic algorithms, so runs repeat bit for bit on the same GPU
+and torch version. Off, CUDA sums vary in order, and optimizations
+drift apart: in the demo optimization, by up to 80 uA on one electrode
+after 1000 fast-mode steps (same loss, a different but equally good
+solution), and by a 31% spread in loss after 200 accurate steps.
 
 Where electrodes' summed fields recruit one connected volume, the
 accurate model draws one merged phosphene at its brightest member's

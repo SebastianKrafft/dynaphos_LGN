@@ -18,6 +18,10 @@ run:
   gpu: 0
   print_stats: False
   seed: 42
+  # Deterministic torch algorithms, so runs repeat bit for bit on the
+  # same GPU and torch version. Off, sums on CUDA vary in order, and
+  # long optimizations drift apart (see the README's fast mode).
+  deterministic: False
   dtype: float32
   batch_size: 0               # 0 when not used for batched optimization
   current_unit_to_ua: 1.0e+6  # amperes -> microamperes

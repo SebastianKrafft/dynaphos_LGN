@@ -65,3 +65,10 @@ def test_fast_mode_keeps_gradients(simulator):
     assert torch.isfinite(amplitude.grad).all()
     assert float(amplitude.grad.abs().sum()) > 0
     assert 'fast mode         : rendering, merging' in sim.describe()
+
+
+@pytest.mark.parametrize('deterministic', [True, False])
+def test_determinism_follows_the_config(simulator, deterministic):
+    simulator(run__deterministic=deterministic)
+    assert torch.are_deterministic_algorithms_enabled() is deterministic
+    assert torch.backends.cudnn.deterministic is deterministic
