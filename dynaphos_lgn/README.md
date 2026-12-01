@@ -197,9 +197,9 @@ off / on):
 | fast `merging` | 20 / 23 ms | 50 / 61 ms | 99 / 113 ms | 4010 / 4120 ms |
 | fast (both) | 3.0 / 4.9 ms | 9.4 / 9.9 ms | 16 / 17 ms | 27 / 27 ms |
 
-`run.deterministic` (off by default here) turns on torch's
-deterministic algorithms, so runs repeat bit for bit on the same GPU
-and torch version. Off, CUDA sums vary in order, and optimizations
+`run.deterministic` (on by default, at about 5-10% per frame) turns
+on torch's deterministic algorithms, so runs repeat bit for bit on the
+same GPU and torch version. Off, CUDA sums vary in order, and optimizations
 drift apart: in the demo optimization, by up to 80 uA on one electrode
 after 1000 fast-mode steps (same loss, a different but equally good
 solution), and by a 31% spread in loss after 200 accurate steps.
