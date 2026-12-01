@@ -247,20 +247,17 @@ class ScatterRenderer:
             np.stack(w_list, axis=-1).reshape(self.n_electrodes, -1),
             device=device, dtype=dtype)
 
-        # -- patch -> image scatter indices (fixed) ------------------
+        # -- patch -> image placement (fixed) ------------------------
+        # Placing a patch is a shift and a crop, done as two products
+        # with 0/1 matrices: exact (without TF32), deterministic, and
+        # fast on CUDA, where a deterministic scatter-add is not.
         ay = np.arange(self.patch_size)
-        gx, gy = np.meshgrid(ay, ay, indexing='xy')
-        abs_x = self.origin_px[:, 0:1, None] + gx[None]
-        abs_y = self.origin_px[:, 1:2, None] + gy[None]
-        inside = ((abs_x >= 0) & (abs_x < res_x)
-                  & (abs_y >= 0) & (abs_y < res_y))
-        flat = np.where(inside, abs_y * res_x + abs_x, 0).astype(np.int64)
-        self.image_index = torch.as_tensor(
-            flat.reshape(self.n_electrodes, -1), device=device,
-            dtype=torch.long)
-        self.image_mask = torch.as_tensor(
-            inside.reshape(self.n_electrodes, -1), device=device,
-            dtype=dtype)
+        rows = (np.arange(res_y)[None, :, None]
+                - self.origin_px[:, 1, None, None]) == ay[None, None, :]
+        cols = (np.arange(res_x)[None, None, :]
+                - self.origin_px[:, 0, None, None]) == ay[None, :, None]
+        self.place_rows = torch.as_tensor(rows, device=device, dtype=dtype)
+        self.place_cols = torch.as_tensor(cols, device=device, dtype=dtype)
         self._dtype, self._device = dtype, device
 
     def bandwidth_deg(self, weights: torch.Tensor,
@@ -321,17 +318,12 @@ class ScatterRenderer:
         patch = gaussian_blur(patch, sigma_px, self.kernel_truncation_sigmas,
                               self.max_kernel_radius_px)
 
-        patch = patch.reshape(batch, n, -1)
-        peak = patch.amax(dim=-1, keepdim=True)
+        patch = patch.reshape(batch, n, self.patch_size, self.patch_size)
+        peak = patch.amax(dim=(-2, -1), keepdim=True)
         patch = patch / (peak + 1e-12)
-        patch = patch * self.image_mask
 
-        res_y, res_x = self.resolution
-        image = torch.zeros(batch, n, res_y * res_x,
-                            device=w.device, dtype=w.dtype)
-        image = image.scatter_add(
-            2, self.image_index.expand(batch, -1, -1), patch)
-        return image.reshape(*lead, n, res_y, res_x)
+        image = self.place_rows @ patch @ self.place_cols
+        return image.reshape(*lead, n, *self.resolution)
 
 
 def _smooth_max(a: torch.Tensor, b: torch.Tensor,
