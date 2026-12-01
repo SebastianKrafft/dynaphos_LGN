@@ -24,6 +24,8 @@ from dynaphos_lgn.magnification import (isotropic_construction_radius_deg,
 
 #: Samples of the cumulative volume function over [0, radius].
 _N_SAMPLES = 10_001
+#: Margin of the crop `interpolation_rank` works in, voxels.
+_CROP_MARGIN_VOX = 16
 
 
 def central_region(atlas, params: Mapping) -> np.ndarray:
@@ -35,16 +37,43 @@ def central_region(atlas, params: Mapping) -> np.ndarray:
     return known & (atlas.eccentricity < radius)
 
 
+def _crop(mask: np.ndarray, margin: int) -> tuple:
+    """Slices of `mask`'s bounding box grown by `margin` voxels."""
+    index = np.argwhere(mask)
+    low = np.maximum(index.min(axis=0) - margin, 0)
+    high = index.max(axis=0) + margin + 1
+    return tuple(slice(a, b) for a, b in zip(low, high))
+
+
 def interpolation_rank(atlas, params: Mapping) -> np.ndarray:
     """0 on the foveola's column, 1 on the surrounding retinotopy outside
-    the central region, linear in Euclidean distance between them."""
+    the central region, linear in Euclidean distance between them. NaN
+    away from the central region."""
     central = central_region(atlas, params)
     known = ((atlas.eccentricity != atlas.missing_ecc_incl)
              & (atlas.inclination != atlas.missing_ecc_incl))
-    to_column = distance_from_column_mm(atlas)
-    to_outside = (ndimage.distance_transform_edt(~(known & ~central))
-                  * atlas.voxel_size_mm)
-    return to_column / (to_column + to_outside)
+    column = np.zeros(atlas.atlas_shape, dtype=bool)
+    column[tuple(atlas.foveola_column.T)] = True
+    outside = known & ~central
+    # The distance transforms run on a crop around the central region.
+    # Tissue beyond it is more than the margin away, so the crop is
+    # exact whenever no central voxel is farther than that from outside.
+    # A crop only overestimates distances, so a second pass with the
+    # first pass's largest distance as margin always is.
+    margin = _CROP_MARGIN_VOX
+    while True:
+        box = _crop(central | column, margin)
+        to_column = ndimage.distance_transform_edt(~column[box])
+        to_outside = ndimage.distance_transform_edt(~outside[box])
+        needed = to_outside[central[box]].max(initial=0)
+        if needed <= margin:
+            break
+        margin = int(np.ceil(needed))
+    to_column = to_column * atlas.voxel_size_mm
+    to_outside = to_outside * atlas.voxel_size_mm
+    rank = np.full(atlas.atlas_shape, np.nan)
+    rank[box] = to_column / (to_column + to_outside)
+    return rank
 
 
 def rebuilt_central_eccentricity(atlas, params: Mapping) -> np.ndarray:

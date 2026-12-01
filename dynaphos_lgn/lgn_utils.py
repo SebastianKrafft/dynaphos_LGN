@@ -64,8 +64,11 @@ def get_electrode_layout(atlas,
     # Else positions with deeper layers are more likely to be picked.
     ecc_bin = np.round(ecc_valid / bin_size_deg).astype(int)
     incl_bin = np.round(incl_valid / bin_size_deg).astype(int)
-    bins = np.stack([ecc_bin, incl_bin], axis=1)
-    _, inverse = np.unique(bins, axis=0, return_inverse=True)
+    # One integer key per bin, sorting as the (ecc, incl) pairs would;
+    # far faster than np.unique over rows.
+    incl_bin = incl_bin - incl_bin.min()
+    key = ecc_bin.astype(np.int64) * (int(incl_bin.max()) + 1) + incl_bin
+    _, inverse = np.unique(key, return_inverse=True)
     inverse = inverse.ravel()
     order = np.argsort(inverse, kind='stable')
     sorted_inverse = inverse[order]
